@@ -1,0 +1,637 @@
+#include <iostream>
+#include <string>
+#include <ctime>
+
+using namespace std;
+
+// Personalized parameters for Roll No: F24-0956
+// RR = 56, T = 5, U = 6
+// N = 8 + (56 % 5) = 9 records (5601 to 5609)
+// VIP ID = 5699 (Priority 1)
+// Existing SearchID = 5603, MissingID = 5600
+
+const string STUDENT_NAME = "Muhammad Yaseen";
+const string ROLL_NUMBER  = "F24-0956";
+const string RR_STR       = "56";
+const int    RR_VAL       = 56;
+const int    T_VAL        = 5;
+const int    U_VAL        = 6;
+const int    N_RECORDS    = 9;
+const string VIP_ID       = "5699";
+const string EXISTING_ID  = "5603";
+const string MISSING_ID   = "5600";
+
+struct RideRecord {
+    string id;
+    string passenger;
+    string routeDetails;
+    int priority; // 1 = Highest, 2 = Medium, 3 = Normal
+};
+
+// ---------------- BANNER & INITIAL DATA ----------------
+
+void printBanner() {
+    time_t now = time(0);
+    tm* ltm = localtime(&now);
+
+    char dateBuf[16];
+    char timeBuf[16];
+    if (ltm != 0) {
+        strftime(dateBuf, sizeof(dateBuf), "%Y-%m-%d", ltm);
+        strftime(timeBuf, sizeof(timeBuf), "%H:%M:%S", ltm);
+    } else {
+        snprintf(dateBuf, sizeof(dateBuf), "Unavailable");
+        snprintf(timeBuf, sizeof(timeBuf), "Unavailable");
+    }
+
+    cout << "============================================================\n";
+    cout << "DATA STRUCTURES AND ALGORITHMS\n";
+    cout << "ASSIGNMENT 3\n";
+    cout << "Student Name : " << STUDENT_NAME << "\n";
+    cout << "Roll Number  : " << ROLL_NUMBER << "\n";
+    cout << "Date         : " << dateBuf << "\n";
+    cout << "Time         : " << timeBuf << "\n";
+    cout << "============================================================\n\n";
+}
+
+string makeId(int k) {
+    if (k < 10) {
+        return RR_STR + "0" + char('0' + k);
+    }
+    return RR_STR + to_string(k);
+}
+
+int calcPriority(int k) {
+    return ((k * (U_VAL + 2) + T_VAL) % 3) + 1;
+}
+
+void loadPersonalizedRecords(RideRecord arr[], int& count) {
+    count = N_RECORDS;
+    string names[9] = {
+        "Muhammad Yaseen",
+        "Bilal Ahmad",
+        "Ayesha Tariq",
+        "Hamza Khan",
+        "Zainab Malik",
+        "Usman Farooq",
+        "Hira Siddiqui",
+        "Danish Raza",
+        "Sana Javed"
+    };
+    string routes[9] = {
+        "Main Campus to City Center",
+        "Bus Terminal to Railway Station",
+        "Model Town to DHQ Hospital",
+        "University Gate to Shopping Mall",
+        "Airport Road to Civil Lines",
+        "Industrial Area to North Colony",
+        "Central Library to Sports Complex",
+        "Old Market to General Hospital",
+        "Station Road to Housing Society"
+    };
+
+    for (int i = 0; i < N_RECORDS; i++) {
+        int k = i + 1;
+        arr[i].id = makeId(k);
+        arr[i].passenger = names[i];
+        arr[i].routeDetails = routes[i];
+        arr[i].priority = calcPriority(k);
+    }
+}
+
+void printSingleRecord(const RideRecord& r) {
+    cout << "[ID: " << r.id
+         << " | Name: " << r.passenger
+         << " | Route: " << r.routeDetails
+         << " | Priority: " << r.priority << "]";
+}
+
+// ---------------- PART 1: QUEUE (SINGLY LINKED LIST) ----------------
+
+struct QueueNode {
+    RideRecord data;
+    QueueNode* next;
+};
+
+class SinglyQueue {
+private:
+    QueueNode* frontPtr;
+    QueueNode* rearPtr;
+    int sz;
+
+public:
+    SinglyQueue() : frontPtr(0), rearPtr(0), sz(0) {}
+
+    ~SinglyQueue() {
+        while (!isEmpty()) {
+            dequeue();
+        }
+    }
+
+    bool isEmpty() const {
+        return frontPtr == 0;
+    }
+
+    int size() const {
+        return sz;
+    }
+
+    void enqueue(const RideRecord& rec) {
+        QueueNode* newNode = new QueueNode;
+        newNode->data = rec;
+        newNode->next = 0;
+
+        if (isEmpty()) {
+            frontPtr = rearPtr = newNode;
+        } else {
+            rearPtr->next = newNode;
+            rearPtr = newNode;
+        }
+        sz++;
+    }
+
+    bool dequeue(RideRecord* removedOut = 0) {
+        if (isEmpty()) {
+            cout << "[Warning] Queue is empty! Cannot dequeue.\n";
+            return false;
+        }
+        QueueNode* temp = frontPtr;
+        if (removedOut != 0) {
+            *removedOut = temp->data;
+        }
+        frontPtr = frontPtr->next;
+        if (frontPtr == 0) {
+            rearPtr = 0;
+        }
+        delete temp;
+        sz--;
+        return true;
+    }
+
+    void displayStatus() const {
+        cout << "Queue Size: " << sz << "\n";
+        if (isEmpty()) {
+            cout << "Front: [None - Empty] | Rear: [None - Empty]\n";
+            cout << "Queue: [Empty]\n";
+            return;
+        }
+        cout << "Front: ";
+        printSingleRecord(frontPtr->data);
+        cout << "\nRear : ";
+        printSingleRecord(rearPtr->data);
+        cout << "\nItems (Front -> Rear):\n";
+        QueueNode* curr = frontPtr;
+        int idx = 1;
+        while (curr != 0) {
+            cout << "  " << idx++ << ". ";
+            printSingleRecord(curr->data);
+            cout << "\n";
+            curr = curr->next;
+        }
+    }
+};
+
+void runPart1Demo(const RideRecord base[], int n) {
+    cout << "\n--- PART 1: QUEUE USING SINGLY LINKED LIST ---\n";
+    SinglyQueue q;
+
+    for (int i = 0; i < n; i++) {
+        q.enqueue(base[i]);
+    }
+    cout << "\nAfter inserting all " << n << " records:\n";
+    q.displayStatus();
+
+    for (int d = 1; d <= 3; d++) {
+        RideRecord removed;
+        cout << "\nDequeue #" << d << ":\n";
+        if (q.dequeue(&removed)) {
+            cout << "Dequeued -> ";
+            printSingleRecord(removed);
+            cout << "\n";
+            q.displayStatus();
+        }
+    }
+
+    cout << "\nDraining remaining queue to demonstrate empty state:\n";
+    while (!q.isEmpty()) {
+        q.dequeue();
+    }
+    q.displayStatus();
+    cout << "Attempting dequeue on empty queue:\n";
+    q.dequeue();
+}
+
+// ---------------- PART 2: PRIORITY QUEUE (SORTED SINGLY LINKED LIST) ----------------
+
+struct PQNode {
+    RideRecord data;
+    PQNode* next;
+};
+
+class PriorityQueueLL {
+private:
+    PQNode* head;
+
+public:
+    PriorityQueueLL() : head(0) {}
+
+    ~PriorityQueueLL() {
+        while (head != 0) {
+            PQNode* temp = head;
+            head = head->next;
+            delete temp;
+        }
+    }
+
+    bool isEmpty() const {
+        return head == 0;
+    }
+
+    // Lower priority number = higher urgency (1 before 2 before 3).
+    // Equal priority = insert AFTER existing nodes of same priority to preserve FIFO.
+    void insertSorted(const RideRecord& rec) {
+        PQNode* newNode = new PQNode;
+        newNode->data = rec;
+        newNode->next = 0;
+
+        if (head == 0 || rec.priority < head->data.priority) {
+            newNode->next = head;
+            head = newNode;
+            return;
+        }
+
+        PQNode* curr = head;
+        while (curr->next != 0 && curr->next->data.priority <= rec.priority) {
+            curr = curr->next;
+        }
+        newNode->next = curr->next;
+        curr->next = newNode;
+    }
+
+    bool serveNext(RideRecord* servedOut = 0) {
+        if (isEmpty()) {
+            return false;
+        }
+        PQNode* temp = head;
+        if (servedOut != 0) {
+            *servedOut = temp->data;
+        }
+        head = head->next;
+        delete temp;
+        return true;
+    }
+
+    void display() const {
+        if (head == 0) {
+            cout << "  [Empty Priority Queue]\n";
+            return;
+        }
+        PQNode* curr = head;
+        int pos = 1;
+        while (curr != 0) {
+            cout << "  " << pos++ << ". ";
+            printSingleRecord(curr->data);
+            cout << "\n";
+            curr = curr->next;
+        }
+    }
+};
+
+void runPart2Demo(const RideRecord base[], int n) {
+    cout << "\n--- PART 2: PRIORITY QUEUE USING SORTED LINKED LIST ---\n";
+    PriorityQueueLL pq;
+
+    for (int i = 0; i < n; i++) {
+        pq.insertSorted(base[i]);
+        cout << "\nAfter inserting " << base[i].id << " (Priority " << base[i].priority << "):\n";
+        pq.display();
+    }
+
+    cout << "\nServing order (Priority 1 -> 2 -> 3, FIFO within same priority):\n";
+    int step = 1;
+    RideRecord served;
+    while (pq.serveNext(&served)) {
+        cout << "  Served #" << step++ << ": ";
+        printSingleRecord(served);
+        cout << "\n";
+    }
+}
+
+// ---------------- PART 3: DEQUE (DOUBLY LINKED LIST) ----------------
+
+struct DequeNode {
+    RideRecord data;
+    DequeNode* prev;
+    DequeNode* next;
+};
+
+class DoublyDeque {
+private:
+    DequeNode* frontPtr;
+    DequeNode* rearPtr;
+    int sz;
+
+public:
+    DoublyDeque() : frontPtr(0), rearPtr(0), sz(0) {}
+
+    ~DoublyDeque() {
+        while (frontPtr != 0) {
+            DequeNode* temp = frontPtr;
+            frontPtr = frontPtr->next;
+            delete temp;
+        }
+    }
+
+    bool isEmpty() const {
+        return frontPtr == 0;
+    }
+
+    void insertFront(const RideRecord& rec) {
+        DequeNode* node = new DequeNode;
+        node->data = rec;
+        node->prev = 0;
+        node->next = frontPtr;
+
+        if (isEmpty()) {
+            frontPtr = rearPtr = node;
+        } else {
+            frontPtr->prev = node;
+            frontPtr = node;
+        }
+        sz++;
+    }
+
+    void insertRear(const RideRecord& rec) {
+        DequeNode* node = new DequeNode;
+        node->data = rec;
+        node->next = 0;
+        node->prev = rearPtr;
+
+        if (isEmpty()) {
+            frontPtr = rearPtr = node;
+        } else {
+            rearPtr->next = node;
+            rearPtr = node;
+        }
+        sz++;
+    }
+
+    bool deleteFront(RideRecord* out = 0) {
+        if (isEmpty()) {
+            cout << "[Warning] Deque is empty! Cannot deleteFront.\n";
+            return false;
+        }
+        DequeNode* temp = frontPtr;
+        if (out != 0) {
+            *out = temp->data;
+        }
+        frontPtr = frontPtr->next;
+        if (frontPtr == 0) {
+            rearPtr = 0;
+        } else {
+            frontPtr->prev = 0;
+        }
+        delete temp;
+        sz--;
+        return true;
+    }
+
+    bool deleteRear(RideRecord* out = 0) {
+        if (isEmpty()) {
+            cout << "[Warning] Deque is empty! Cannot deleteRear.\n";
+            return false;
+        }
+        DequeNode* temp = rearPtr;
+        if (out != 0) {
+            *out = temp->data;
+        }
+        rearPtr = rearPtr->prev;
+        if (rearPtr == 0) {
+            frontPtr = 0;
+        } else {
+            rearPtr->next = 0;
+        }
+        delete temp;
+        sz--;
+        return true;
+    }
+
+    void display() const {
+        cout << "Deque Size: " << sz << "\n";
+        if (isEmpty()) {
+            cout << "  [Empty Deque]\n";
+            return;
+        }
+        DequeNode* curr = frontPtr;
+        int idx = 1;
+        while (curr != 0) {
+            cout << "  " << idx++ << ". ";
+            printSingleRecord(curr->data);
+            cout << "\n";
+            curr = curr->next;
+        }
+    }
+};
+
+void runPart3Demo(const RideRecord base[], int n) {
+    cout << "\n--- PART 3: DEQUE USING DOUBLY LINKED LIST ---\n";
+    DoublyDeque dq;
+
+    for (int i = 0; i < n; i++) {
+        dq.insertRear(base[i]);
+    }
+    cout << "\nAfter inserting all " << n << " records at REAR:\n";
+    dq.display();
+
+    RideRecord vip = {VIP_ID, "VIP Passenger", "Express Airport Transfer", 1};
+    dq.insertFront(vip);
+    cout << "\nAfter inserting VIP (" << VIP_ID << ") at FRONT:\n";
+    dq.display();
+
+    RideRecord removedRear;
+    dq.deleteRear(&removedRear);
+    cout << "\nAfter deleting most recent record from REAR (";
+    printSingleRecord(removedRear);
+    cout << "):\n";
+    dq.display();
+
+    RideRecord removedFront;
+    dq.deleteFront(&removedFront);
+    cout << "\nAdditional check - deleteFront (removed " << removedFront.id << "):\n";
+    dq.display();
+
+    RideRecord extraRear = {RR_STR + "98", "Late Ride Request", "City Mall to Bus Stand", 2};
+    dq.insertRear(extraRear);
+    cout << "\nAdditional check - insertRear (" << extraRear.id << "):\n";
+    dq.display();
+}
+
+// ---------------- PART 4: LINEAR & BINARY SEARCH ----------------
+
+int linearSearchById(const RideRecord arr[], int n, const string& targetId, int& comparisons) {
+    comparisons = 0;
+    for (int i = 0; i < n; i++) {
+        comparisons++;
+        if (arr[i].id == targetId) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+void bubbleSortById(RideRecord arr[], int n) {
+    for (int i = 0; i < n - 1; i++) {
+        bool swapped = false;
+        for (int j = 0; j < n - i - 1; j++) {
+            if (arr[j].id > arr[j + 1].id) {
+                RideRecord tmp = arr[j];
+                arr[j] = arr[j + 1];
+                arr[j + 1] = tmp;
+                swapped = true;
+            }
+        }
+        if (!swapped) {
+            break;
+        }
+    }
+}
+
+int binarySearchById(const RideRecord sortedArr[], int n, const string& targetId, int& comparisons) {
+    comparisons = 0;
+    int low = 0;
+    int high = n - 1;
+    int iter = 1;
+
+    while (low <= high) {
+        int mid = low + (high - low) / 2;
+        cout << "    Iter " << iter++
+             << ": low=" << low << " (" << sortedArr[low].id << ")"
+             << ", mid=" << mid << " (" << sortedArr[mid].id << ")"
+             << ", high=" << high << " (" << sortedArr[high].id << ")\n";
+
+        comparisons++;
+        if (sortedArr[mid].id == targetId) {
+            return mid;
+        } else if (sortedArr[mid].id < targetId) {
+            low = mid + 1;
+        } else {
+            high = mid - 1;
+        }
+    }
+    return -1;
+}
+
+void runPart4Demo(const RideRecord base[], int n) {
+    cout << "\n--- PART 4: LINEAR & BINARY SEARCH ---\n";
+    RideRecord arr[12];
+    for (int i = 0; i < n; i++) {
+        arr[i] = base[i];
+    }
+
+    int compLinExist = 0;
+    int idxLinExist = linearSearchById(arr, n, EXISTING_ID, compLinExist);
+    cout << "\n[Linear Search] Existing ID " << EXISTING_ID << ": ";
+    if (idxLinExist != -1) {
+        cout << "FOUND at index " << idxLinExist << " | Comparisons: " << compLinExist << "\n";
+    } else {
+        cout << "NOT FOUND | Comparisons: " << compLinExist << "\n";
+    }
+
+    int compLinMiss = 0;
+    int idxLinMiss = linearSearchById(arr, n, MISSING_ID, compLinMiss);
+    cout << "[Linear Search] Missing ID  " << MISSING_ID << ": ";
+    if (idxLinMiss != -1) {
+        cout << "FOUND at index " << idxLinMiss << " | Comparisons: " << compLinMiss << "\n";
+    } else {
+        cout << "NOT FOUND | Comparisons: " << compLinMiss << "\n";
+    }
+
+    bubbleSortById(arr, n);
+    cout << "\nArray sorted in ascending order of ID:\n";
+    for (int i = 0; i < n; i++) {
+        cout << "  [" << i << "] " << arr[i].id << " (P" << arr[i].priority << ")\n";
+    }
+
+    int compBinExist = 0;
+    cout << "\n[Binary Search] Existing ID " << EXISTING_ID << ":\n";
+    int idxBinExist = binarySearchById(arr, n, EXISTING_ID, compBinExist);
+    cout << "  Result: " << (idxBinExist != -1 ? "FOUND" : "NOT FOUND")
+         << " | Total Comparisons: " << compBinExist << "\n";
+
+    int compBinMiss = 0;
+    cout << "\n[Binary Search] Missing ID  " << MISSING_ID << ":\n";
+    int idxBinMiss = binarySearchById(arr, n, MISSING_ID, compBinMiss);
+    cout << "  Result: " << (idxBinMiss != -1 ? "FOUND" : "NOT FOUND")
+         << " | Total Comparisons: " << compBinMiss << "\n";
+}
+
+// ---------------- MENU ----------------
+
+void printMenu() {
+    cout << "\n==================== MENU ====================\n";
+    cout << "1. Run All Parts (Part 1 to Part 4)\n";
+    cout << "2. Part 1: Queue (Singly Linked List)\n";
+    cout << "3. Part 2: Priority Queue (Sorted Linked List)\n";
+    cout << "4. Part 3: Deque (Doubly Linked List)\n";
+    cout << "5. Part 4: Linear & Binary Search\n";
+    cout << "6. Display Personalized Parameters & Records\n";
+    cout << "0. Exit\n";
+    cout << "Enter choice: ";
+}
+
+void printParametersAndRecords(const RideRecord base[], int n) {
+    cout << "\nPersonalized Parameters:\n";
+    cout << "  System      : Ride-Hailing Dispatch System (U = 6)\n";
+    cout << "  RR = " << RR_STR << ", T = " << T_VAL << ", U = " << U_VAL << "\n";
+    cout << "  N  = " << n << ", VIP ID = " << VIP_ID
+         << ", Existing ID = " << EXISTING_ID
+         << ", Missing ID = " << MISSING_ID << "\n\n";
+    for (int i = 0; i < n; i++) {
+        cout << "  " << (i + 1) << ". ";
+        printSingleRecord(base[i]);
+        cout << "\n";
+    }
+}
+
+int main() {
+    printBanner();
+
+    RideRecord records[12];
+    int n = 0;
+    loadPersonalizedRecords(records, n);
+
+    int choice = -1;
+    while (true) {
+        printMenu();
+        if (!(cin >> choice)) {
+            cin.clear();
+            cin.ignore(10000, '\n');
+            cout << "Invalid input. Please enter a number.\n";
+            continue;
+        }
+
+        if (choice == 0) {
+            cout << "Exiting program. Good luck!\n";
+            break;
+        } else if (choice == 1) {
+            runPart1Demo(records, n);
+            runPart2Demo(records, n);
+            runPart3Demo(records, n);
+            runPart4Demo(records, n);
+        } else if (choice == 2) {
+            runPart1Demo(records, n);
+        } else if (choice == 3) {
+            runPart2Demo(records, n);
+        } else if (choice == 4) {
+            runPart3Demo(records, n);
+        } else if (choice == 5) {
+            runPart4Demo(records, n);
+        } else if (choice == 6) {
+            printParametersAndRecords(records, n);
+        } else {
+            cout << "Invalid choice. Try again.\n";
+        }
+    }
+
+    return 0;
+}
